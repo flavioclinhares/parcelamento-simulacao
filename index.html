@@ -320,6 +320,67 @@
     .form{padding:18px;gap:16px;}
     .controls{width:100%;justify-content:space-between;}
   }
+
+  /* ---------- Ficha de Parcelamento (PDF) ---------- */
+  .pdf-overlay{
+    display:none;position:fixed;inset:0;background:#2B333D;z-index:100;
+    flex-direction:column;
+  }
+  .pdf-overlay.show{display:flex;}
+  .pdf-toolbar{
+    flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+    padding:14px 22px;background:var(--ink);color:#fff;
+  }
+  .pdf-toolbar h2{font-size:14px;font-weight:600;margin:0;}
+  .pdf-toolbar-actions{display:flex;gap:10px;}
+  .btn-ghost{
+    font-family:var(--font-sans);font-size:13.5px;font-weight:500;color:#fff;
+    background:transparent;border:1px solid rgba(255,255,255,.3);border-radius:var(--radius-sm);
+    padding:9px 16px;cursor:pointer;
+  }
+  .btn-ghost:hover{background:rgba(255,255,255,.1);}
+  .pdf-canvas{flex:1 1 auto;overflow:auto;padding:28px;}
+  .pdf-page{
+    width:210mm;min-height:297mm;height:297mm;margin:0 auto 24px;background:#fff;
+    box-shadow:0 4px 24px rgba(0,0,0,.28);box-sizing:border-box;
+    padding:16mm 14mm 18mm 14mm;position:relative;
+  }
+  .pdf-page-inner{height:100%;overflow:hidden;}
+  .pdf-doc-block{margin-bottom:6mm;}
+  .pdf-doc-company{font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--ink);}
+  .pdf-doc-company span{font-weight:400;color:var(--muted);margin-left:6px;}
+  .pdf-doc-title{font-size:17px;font-weight:600;margin:2mm 0 4mm;color:var(--ink);}
+  .pdf-fornecedor{font-size:11.5px;color:var(--muted);margin:-2mm 0 4mm;font-family:var(--font-mono);}
+  .pdf-info{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:3mm 0;margin-bottom:5mm;}
+  .pdf-info div{display:flex;justify-content:space-between;font-size:12px;padding:1.2mm 0;}
+  .pdf-info span{color:var(--muted);}
+  .pdf-info b{font-family:var(--font-mono);font-weight:500;color:var(--ink);}
+  .pdf-section-title{
+    font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--accent-hover);margin-bottom:2.5mm;
+  }
+  table.pdf-table{width:100%;border-collapse:collapse;font-size:11px;}
+  table.pdf-table thead th{
+    text-align:left;font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);
+    font-weight:500;padding:2.2mm 2mm;border-bottom:1px solid var(--line-strong);
+  }
+  table.pdf-table td{padding:2mm 2mm;border-bottom:1px solid var(--line);font-family:var(--font-mono);}
+  table.pdf-table th.val,table.pdf-table td.val{text-align:right;}
+  table.pdf-table tr.pdf-total-row td{border-top:1.5px solid var(--ink);border-bottom:none;font-family:var(--font-sans);padding-top:2.6mm;}
+  .pdf-footer{
+    position:absolute;left:14mm;right:14mm;bottom:7mm;display:flex;justify-content:space-between;
+    font-size:8.5px;color:var(--faint);border-top:1px solid var(--line);padding-top:2mm;
+  }
+  @media print{
+    body *{visibility:hidden;}
+    .pdf-overlay,.pdf-overlay *{visibility:visible;}
+    .pdf-overlay{position:fixed;inset:0;background:#fff;display:block;}
+    .no-print{display:none!important;}
+    .pdf-canvas{overflow:visible;padding:0;}
+    .pdf-page{box-shadow:none;margin:0;page-break-after:always;}
+    .pdf-page:last-child{page-break-after:auto;}
+    @page{size:A4;margin:0;}
+  }
 </style>
 </head>
 <body>
@@ -362,6 +423,14 @@
           <label for="descParc">Nº da parcela na descrição</label>
           <select id="descParc"><option value="sim" selected>Sim</option><option value="nao">Não</option></select>
         </div>
+        <div class="field">
+          <label for="fornecedor">Fornecedor <span class="hint">(opcional)</span></label>
+          <input type="text" id="fornecedor" placeholder="Nome do fornecedor" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="cnpjForn">CNPJ <span class="hint">(opcional)</span></label>
+          <input type="text" id="cnpjForn" class="money" inputmode="numeric" placeholder="00.000.000/0000-00" maxlength="18" autocomplete="off">
+        </div>
         <div class="form-footer">
           <span class="periodo" id="periodo" title="Clique para copiar"></span>
           <button class="btn" id="gerarBtn">Gerar</button>
@@ -375,6 +444,7 @@
         <div class="controls">
           <label class="check"><input type="checkbox" id="withHeader" checked> com cabeçalho</label>
           <button class="btn" id="copyBtn" disabled>Copiar tabela</button>
+          <button class="btn" id="pdfBtn" disabled>Gerar PDF</button>
         </div>
       </div>
 
@@ -448,6 +518,19 @@
 
   <div class="toast" id="toast">Copiado</div>
 
+  <div class="pdf-overlay" id="pdfOverlay">
+    <div class="pdf-toolbar no-print">
+      <h2>Ficha de Parcelamento — Fornecedores</h2>
+      <div class="pdf-toolbar-actions">
+        <button class="btn-ghost" id="pdfCloseBtn">Fechar</button>
+        <button class="btn" id="pdfPrintBtn">Imprimir</button>
+      </div>
+    </div>
+    <div class="pdf-canvas" id="pdfCanvas">
+      <div id="pdfPages"></div>
+    </div>
+  </div>
+
 <script>
   const el = id => document.getElementById(id);
   const valorInput = el('valor');
@@ -473,8 +556,16 @@
   const nfNumLabel = el('nfNumLabel');
   const nfNum = el('nfNum');
   const descParc = el('descParc');
+  const fornecedor = el('fornecedor');
+  const cnpjForn = el('cnpjForn');
   const periodo = el('periodo');
   const gerarBtn = el('gerarBtn');
+  const pdfBtn = el('pdfBtn');
+  const pdfOverlay = el('pdfOverlay');
+  const pdfPages = el('pdfPages');
+  const pdfCanvas = el('pdfCanvas');
+  const pdfCloseBtn = el('pdfCloseBtn');
+  const pdfPrintBtn = el('pdfPrintBtn');
 
   let totalCents = 0;
   let currentRows = []; // {ref, val, comp, venc, desc}
@@ -523,6 +614,16 @@
   });
   nfTipo.addEventListener('change', () => { nfNumLabel.textContent = 'nº ' + nfTipo.value; });
 
+  // ----- Máscara de CNPJ: 00.000.000/0000-00 -----
+  cnpjForn.addEventListener('input', e => {
+    let d = e.target.value.replace(/\D/g,'').slice(0,14);
+    d = d.replace(/^(\d{2})(\d)/,'$1.$2')
+         .replace(/^(\d{2}\.\d{3})(\d)/,'$1.$2')
+         .replace(/^(\d{2}\.\d{3}\.\d{3})(\d)/,'$1/$2')
+         .replace(/^(\d{2}\.\d{3}\.\d{3}\/\d{4})(\d)/,'$1-$2');
+    e.target.value = d;
+  });
+
   // ----- Período: 1º e último dia do mês da competência -----
   function periodoStr(){
     const comp = compInput.value;
@@ -549,6 +650,7 @@
       summary.textContent = '';
       note.classList.remove('show');
       copyBtn.disabled = true;
+      pdfBtn.disabled = true;
       currentRows = [];
       startSelect.innerHTML = '<option value="">Selecione…</option>';
       startSelect.disabled = true;
@@ -595,6 +697,7 @@
 
     summary.innerHTML = n + (n === 1 ? ' parcela' : ' parcelas') + ' · Total <strong>' + brl(totalCents) + '</strong>';
     copyBtn.disabled = false;
+    pdfBtn.disabled = false;
 
     if(rem > 0){
       const qtd = rem === 1 ? 'a 1ª parcela' : ('as ' + rem + ' primeiras parcelas');
@@ -725,6 +828,109 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('show'), 1400);
   }
+
+  // ----- Ficha de Parcelamento (PDF via impressão) -----
+  const TOTAL_MARK = { isTotal: true };
+
+  function pdfTheadHTML(){
+    return '<tr><th>Referência</th><th class="val">Valor da Parcela</th><th>Competência</th><th>Vencimento</th><th>Descrição</th></tr>';
+  }
+  function pdfRowHTML(r){
+    return '<tr><td>' + escapeHtml(r.ref) + '</td><td class="val">' + escapeHtml(r.val) + '</td><td>'
+      + escapeHtml(r.comp) + '</td><td>' + escapeHtml(r.venc) + '</td><td>' + escapeHtml(r.desc) + '</td></tr>';
+  }
+  function pdfTotalRowHTML(){
+    return '<tr class="pdf-total-row"><td><b>Total</b></td><td class="val"><b>' + brl(totalCents) + '</b></td><td colspan="3"></td></tr>';
+  }
+  function pdfFornecedorHTML(){
+    const nome = fornecedor.value.trim();
+    const cnpj = cnpjForn.value.trim();
+    if(!nome && !cnpj) return '';
+    const partes = [nome ? 'Fornecedor: ' + escapeHtml(nome) : '', cnpj ? 'CNPJ: ' + escapeHtml(cnpj) : ''].filter(Boolean);
+    return '<div class="pdf-fornecedor">' + partes.join(' &nbsp;·&nbsp; ') + '</div>';
+  }
+  function pdfDocBlockHTML(){
+    const compStr = currentRows[0].comp;
+    return '<div class="pdf-doc-block">'
+      + '<div class="pdf-doc-company">RONDA ALARMES <span>CNPJ 07.501.719/0001-55</span></div>'
+      + '<div class="pdf-doc-title">Ficha de Parcelamento — Fornecedores</div>'
+      + pdfFornecedorHTML()
+      + '<div class="pdf-info">'
+        + '<div><span>Fatura Mensal</span><b>' + escapeHtml(periodoStr()) + '</b></div>'
+        + '<div><span>Competência</span><b>' + escapeHtml(compStr) + '</b></div>'
+        + '<div><span>Valor Total</span><b>' + brl(totalCents) + '</b></div>'
+      + '</div>'
+      + '<div class="pdf-section-title">Fluxo de Pagamento</div>'
+      + '</div>';
+  }
+
+  function measurePdfMetrics(){
+    const tmp = document.createElement('div');
+    tmp.className = 'pdf-page';
+    tmp.style.cssText = 'position:fixed;left:-9999px;top:0;';
+    tmp.innerHTML = '<div class="pdf-page-inner">' + pdfDocBlockHTML()
+      + '<table class="pdf-table"><thead>' + pdfTheadHTML() + '</thead><tbody>' + pdfRowHTML(currentRows[0]) + '</tbody></table></div>';
+    document.body.appendChild(tmp);
+    const inner = tmp.querySelector('.pdf-page-inner');
+    const m = {
+      contentH: inner.clientHeight,
+      headerH: tmp.querySelector('.pdf-doc-block').offsetHeight,
+      theadH: tmp.querySelector('thead').offsetHeight,
+      rowH: tmp.querySelector('tbody tr').offsetHeight
+    };
+    document.body.removeChild(tmp);
+    return m;
+  }
+
+  function paginateRows(rows, m){
+    const perPage1 = Math.max(1, Math.floor((m.contentH - m.headerH - m.theadH) / m.rowH));
+    const perOther = Math.max(1, Math.floor((m.contentH - m.theadH) / m.rowH));
+    const pages = [];
+    let idx = 0, cap = perPage1;
+    while(idx < rows.length){
+      const take = Math.min(cap, rows.length - idx);
+      pages.push(rows.slice(idx, idx + take));
+      idx += take;
+      cap = perOther;
+    }
+    if(!pages.length) pages.push([]);
+    const lastCap = pages.length === 1 ? perPage1 : perOther;
+    if(pages[pages.length - 1].length < lastCap){
+      pages[pages.length - 1].push(TOTAL_MARK);
+    } else {
+      pages.push([TOTAL_MARK]);
+    }
+    return pages;
+  }
+
+  function openPdfPreview(){
+    if(!currentRows.length) return;
+    const metrics = measurePdfMetrics();
+    const pages = paginateRows(currentRows, metrics);
+    const total = pages.length;
+    let html = '';
+    pages.forEach((chunk, i) => {
+      html += '<div class="pdf-page"><div class="pdf-page-inner">'
+        + (i === 0 ? pdfDocBlockHTML() : '')
+        + '<table class="pdf-table"><thead>' + pdfTheadHTML() + '</thead><tbody>'
+        + chunk.map(r => r.isTotal ? pdfTotalRowHTML() : pdfRowHTML(r)).join('')
+        + '</tbody></table></div>'
+        + '<div class="pdf-footer"><span>RONDA ALARMES — CNPJ 07.501.719/0001-55</span><span>Página ' + (i+1) + ' de ' + total + '</span></div>'
+        + '</div>';
+    });
+    pdfPages.innerHTML = html;
+    pdfCanvas.scrollTop = 0;
+    pdfOverlay.classList.add('show');
+  }
+
+  pdfBtn.addEventListener('click', openPdfPreview);
+  pdfCloseBtn.addEventListener('click', () => pdfOverlay.classList.remove('show'));
+  pdfPrintBtn.addEventListener('click', () => {
+    const originalTitle = document.title;
+    document.title = 'Parcelamento Fornecedor_' + periodoStr().replace(':', '') + '_' + brl(totalCents);
+    window.print();
+    setTimeout(() => { document.title = originalTitle; }, 500);
+  });
 </script>
 </body>
 </html>
