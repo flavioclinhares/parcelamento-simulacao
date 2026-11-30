@@ -707,6 +707,14 @@
     return 'Faturamento referente às compras realizadas em ' + MESES[m-1] + '-' + y + ' (' + pad(m) + '-' + y + ')';
   }
   compInput.addEventListener('input', () => {
+    if(compInput.value){
+      const [y, m, d] = compInput.value.split('-').map(Number);
+      if(y >= 1900 && y + '-' + m !== compInput.dataset.ym){
+        compInput.dataset.ym = y + '-' + m;
+        const last = new Date(y, m, 0).getDate();
+        if(d !== last) compInput.value = y + '-' + pad(m) + '-' + pad(last);
+      }
+    }
     periodo.textContent = periodoStr();
     const t = descCompet();
     if(!obs.value.trim() || obs.value === obs.dataset.auto){ obs.value = t; obs.dataset.auto = t; }
