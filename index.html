@@ -700,7 +700,17 @@
     const last = new Date(y, m, 0).getDate();
     return 'Periodo: 01/' + pad(m) + '/' + y + ' a ' + last + '/' + pad(m) + '/' + y;
   }
-  compInput.addEventListener('input', () => { periodo.textContent = periodoStr(); });
+  const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  function descCompet(){
+    if(!compInput.value) return '';
+    const [y, m] = compInput.value.split('-').map(Number);
+    return 'Faturamento referente às compras realizadas em ' + MESES[m-1] + '-' + y + ' (' + pad(m) + '-' + y + ')';
+  }
+  compInput.addEventListener('input', () => {
+    periodo.textContent = periodoStr();
+    const t = descCompet();
+    if(!obs.value.trim() || obs.value === obs.dataset.auto){ obs.value = t; obs.dataset.auto = t; }
+  });
   periodo.addEventListener('click', () => {
     if(periodo.textContent) copyText(periodo.textContent).then(ok => { if(ok) showToast('Período copiado'); });
   });
@@ -729,7 +739,7 @@
     // Competência é FIXA (parcela de uma compra, não recorrência)
     const [cy, cm, cd] = comp.split('-').map(Number);
     const compStr = pad(cd) + '/' + pad(cm) + '/' + cy;        // data completa DD/MM/AAAA
-    const descBase = 'Fatura Mensal Ref. ' + pad(cm) + '/' + cy;   // referência mensal MM/AAAA
+    const descBase = descCompet();
 
     const [vy, vm, vd] = venc.split('-').map(Number);
 
