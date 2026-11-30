@@ -472,7 +472,7 @@
         </div></div>
         <div class="sec"><div class="sec-h">Dados adicionais</div><div class="sec-g">
         <div class="field full">
-          <label for="obs">Observação <span class="hint">(informações complementares — do que se trata)</span></label>
+          <label for="obs">Descrição <span class="hint">(explica do que se trata a ficha)</span></label>
           <textarea id="obs" placeholder="Descreva do que se trata este parcelamento…"></textarea>
         </div>
         </div></div>
@@ -934,14 +934,8 @@
     let h = '<div class="nf-sec">Destinatário / Fornecedor</div>'
       + '<table class="nf"><tr>' + box('Nome / Razão social', fornecedor.value.trim(), '60%') + box('CNPJ / CPF', cnpjForn.value.trim(), '25%') + box('Data da emissão', hojeStr()) + '</tr></table>'
       + '<table class="nf"><tr>' + box('Período de referência (fatura mensal)', periodoStr().replace('Periodo: ',''), '60%') + box('Competência', currentRows[0].comp, '25%') + box('1º vencimento', currentRows[0].venc) + '</tr></table>'
-      + '<div class="nf-sec">Fatura / Duplicatas</div>';
-    if(n <= 24){
-      const cells = currentRows.map((r,i) => '<div><span>Nº</span><b>' + pad3(i+1) + '</b><span>Venc.</span><b>' + r.venc + '</b><span>Valor</span><b>' + r.val + '</b></div>');
-      while(cells.length % 6) cells.push('<div></div>');
-      h += '<div class="nf-dups">' + cells.join('') + '</div>';
-    } else {
-      h += '<table class="nf"><tr><td><b>PAGAMENTO PARCELADO EM ' + n + ' VEZES — DETALHAMENTO NO FLUXO DE PAGAMENTO</b></td></tr></table>';
-    }
+      + '<div class="nf-sec">Descrição</div>'
+      + '<table class="nf"><tr><td><small>Descrição da ficha</small><div class="nf-obs">' + (escapeHtml(obs.value.trim()) || '—') + '</div></td></tr></table>';
     return h + '<div class="nf-sec">Cálculo do parcelamento</div>'
       + '<table class="nf"><tr>' + box('Quantidade de parcelas', n) + box('Valor base da parcela', centsToBR(base)) + box('Ajuste de centavos', rem ? '+0,01 em ' + rem + ' parc.' : '0,00')
       + box('1º vencimento', currentRows[0].venc) + box('Último vencimento', currentRows[n-1].venc) + '<td class="nf-tot" style="width:22%"><small>Valor total do parcelamento</small><b>' + brl(totalCents) + '</b></td></tr></table>';
@@ -951,7 +945,7 @@
   const totalRow = () => '<tr class="nf-tr-tot"><td colspan="5">VALOR TOTAL DO PARCELAMENTO</td><td class="val">' + centsToBR(totalCents) + '</td></tr>';
   function nfAdicHTML(ids){
     return '<div class="nf-adic"><div class="nf-sec">Dados adicionais</div><table class="nf"><tr>'
-      + '<td style="width:65%"><small>Informações complementares</small><div class="nf-obs">' + (escapeHtml(obs.value.trim()) || '—') + '</div>'
+      + '<td style="width:65%"><small>Informações complementares</small><div class="nf-obs">Documento de controle de parcelamento a fornecedores. A autenticidade é confirmada pela chave de controle e pelo código de verificação, gerados a partir dos dados desta ficha.</div>'
         + '<div class="nf-obs-ctrl">Código de verificação: ' + ids.verif + ' · Nº controle: ' + fmtCtrl(ids.ctrl) + '</div></td>'
       + '<td><small>Reservado ao financeiro</small><div class="nf-sign"><span>Conferido por</span><span>Data ____/____/______</span><span>Assinatura</span></div></td>'
       + '</tr></table></div>';
