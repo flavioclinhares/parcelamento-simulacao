@@ -202,6 +202,8 @@
   td.comp,td.venc{font-family:var(--font-mono);color:var(--muted);white-space:nowrap;}
   th.val{text-align:right;}
   td.desc{color:var(--ink);}
+  input.venc-in{width:auto;padding:6px 8px;font-family:var(--font-mono);font-size:13.5px;color:var(--muted);}
+  input.venc-in.edited{color:var(--ink);border-color:var(--accent);background:var(--accent-soft);}
 
   .copyable{cursor:copy;border-radius:4px;transition:color .12s ease;}
   .copyable:hover{color:var(--accent);}
@@ -520,7 +522,7 @@
 
       <div class="meta">
         <span class="summary" id="summary"></span>
-        <span class="tip">Clique em qualquer célula para copiar só aquele valor.</span>
+        <span class="tip">Clique em qualquer célula para copiar só aquele valor. O vencimento pode ser alterado digitando ou pelo calendário.</span>
       </div>
       <p class="note" id="note"></p>
     </section>
@@ -748,13 +750,13 @@
       const valStr = centsToBR(cents);
       const desc = descParc.value === 'sim' ? descBase + ' - ' + pad(i+1) + '/' + pad(n) : descBase;
 
-      currentRows.push({ ref, val: valStr, comp: compStr, venc: vencStr, desc, cents });
+      currentRows.push({ ref, val: valStr, comp: compStr, venc: vencStr, vencPadrao: vencStr, desc, cents });
 
       html += '<tr>'
         + cellCopy('ref', ref, 'Copiar referência')
         + cell('val', valStr)
         + cell('comp', compStr)
-        + cell('venc', vencStr)
+        + cellVenc(i, vencStr)
         + cellCopy('desc', desc, 'Copiar descrição')
         + '</tr>';
     }
@@ -799,6 +801,33 @@
     });
   }
   function bindCells(){ bindCellsIn(rowsBody); }
+
+  // ----- Vencimento editável (digitar ou calendário) + copiar -----
+  function cellVenc(i, v){
+    const [d, m, y] = v.split('/');
+    return '<td class="venc"><div class="cell-copy">'
+      + '<input type="date" class="venc-in" data-i="' + i + '" value="' + y + '-' + m + '-' + d + '" title="Digite ou escolha no calendário">'
+      + '<button type="button" class="copy-ico venc-copy" data-i="' + i + '" aria-label="Copiar vencimento">' + copyIco + '</button>'
+      + '</div></td>';
+  }
+  rowsBody.addEventListener('change', e => {
+    const inp = e.target.closest('.venc-in');
+    if(!inp) return;
+    const r = currentRows[+inp.dataset.i];
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(inp.value)){
+      const [d, m, y] = r.venc.split('/');
+      inp.value = y + '-' + m + '-' + d;
+      return;
+    }
+    const [y, m, d] = inp.value.split('-');
+    r.venc = d + '/' + m + '/' + y;
+    inp.classList.toggle('edited', r.venc !== r.vencPadrao);
+    renderPartial();
+  });
+  rowsBody.addEventListener('click', e => {
+    const b = e.target.closest('.venc-copy');
+    if(b) copyText(currentRows[+b.dataset.i].venc).then(ok => { if(ok) showToast('Vencimento copiado'); });
+  });
 
   // ----- Registro parcial: "a partir da parcela X" até a última -----
   function populateFilter(){
